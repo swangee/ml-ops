@@ -1,0 +1,89 @@
+stages:
+  - train
+  - build
+  - deploy
+
+variables:
+  DOCKER_REGISTRY: "registry.gitlab.com"
+  DOCKER_IMAGE: "${DOCKER_REGISTRY}/${CI_PROJECT_PATH}/ai-quality-inference"
+  KUBECONFIG_FILE: $KUBECONFIG_FILE
+  
+before_script:
+  - echo "Setting up environment..."
+  - python3 -m pip install --upgrade pip
+
+# Training stage - triggers when drift is detected or manually
+retrain-model:
+  stage: train
+  image: python:3.9-slim
+  script:
+    - echo "Installing training dependencies..."
+    - pip install scikit-learn joblib numpy pandas
+    - echo "Starting model retraining..."
+    - cd model
+    - python train.py
+    - echo "Model training completed"
+  artifacts:
+    paths:
+      - model/model.joblib
+      - model/model_metadata.json
+    expire_in: 1 week
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_COMMIT_REF_NAME == "final-project" && $CI_COMMIT_MESSAGE =~ /retrain/
+    - if: $MANUAL_RETRAIN == "true"
+    - when: manual
+  tags:
+    - docker
+
+# Build Docker image with new model
+build-image:
+  stage: build
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  before_script:
+    - echo $CI_REGISTRY_PASSWORD | docker login -u $CI_REGISTRY_USER --password-stdin $CI_REGISTRY
+  script:
+    - echo "Building Docker image with new model..."
+    - docker build -t $DOCKER_IMAGE:$CI_COMMIT_SHA -t $DOCKER_IMAGE:latest .
+    - docker push $DOCKER_IMAGE:$CI_COMMIT_SHA
+    - docker push $DOCKER_IMAGE:latest
+    - echo "Docker image pushed successfully"
+  dependencies:
+    - retrain-model
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_COMMIT_REF_NAME == "final-project"
+  tags:
+    - docker
+
+# Deploy updated application via ArgoCD
+deploy-update:
+  stage: deploy
+  image: argoproj/argocd:v2.8.4
+  script:
+    - echo "Updating ArgoCD application..."
+    - argocd login $ARGOCD_SERVER --username $ARGOCD_USERNAME --password $ARGOCD_PASSWORD --insecure
+    - argocd app sync ai-quality-inference --force
+    - argocd app wait ai-quality-inference --timeout 300
+    - echo "Application updated successfully"
+  dependencies:
+    - build-image
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - if: $CI_COMMIT_REF_NAME == "final-project"
+  tags:
+    - docker
+
+# Drift detection trigger (webhook endpoint)
+trigger-retrain:
+  stage: train
+  image: python:3.9-slim
+  script:
+    - echo "Drift detected! Triggering retraining pipeline..."
+    - curl -X POST -F token=$CI_JOB_TOKEN -F ref=final-project $CI_API_V4_URL/projects/$CI_PROJECT_ID/trigger/pipeline
+  rules:
+    - if: $DRIFT_DETECTED == "true"
+  tags:
+    - docker

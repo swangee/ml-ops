@@ -1,0 +1,59 @@
+{
+  "dashboard": {
+    "title": "IoT Logs & Metrics Dashboard",
+    "tags": ["iot", "logs", "monitoring"],
+    "timezone": "browser",
+    "panels": [
+      {
+        "id": 1,
+        "title": "🔧 IoT API Logs",
+        "type": "logs",
+        "gridPos": {"h": 12, "w": 24, "x": 0, "y": 0},
+        "targets": [
+          {
+            "expr": "{namespace=\"ai-quality\", app=\"ai-quality-inference\"}",
+            "refId": "A",
+            "datasource": {"uid": "f6776a5a-cc61-4c7a-8e5a-ecc1b147bcc3", "type": "loki"}
+          }
+        ],
+        "options": {
+          "showTime": true,
+          "showLabels": false,
+          "showCommonLabels": true,
+          "wrapLogMessage": false,
+          "prettifyLogMessage": false,
+          "enableLogDetails": true,
+          "sortOrder": "Descending"
+        }
+      },
+      {
+        "id": 2,
+        "title": "🚨 Error Logs",
+        "type": "logs", 
+        "gridPos": {"h": 8, "w": 12, "x": 0, "y": 12},
+        "targets": [
+          {
+            "expr": "{namespace=\"ai-quality\"} |~ \"ERROR|CRITICAL|Exception\"",
+            "refId": "A",
+            "datasource": {"uid": "f6776a5a-cc61-4c7a-8e5a-ecc1b147bcc3", "type": "loki"}
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "title": "🌡️ Anomaly Detection Logs",
+        "type": "logs",
+        "gridPos": {"h": 8, "w": 12, "x": 12, "y": 12},
+        "targets": [
+          {
+            "expr": "{namespace=\"ai-quality\"} |~ \"anomaly|temperature|humidity|pressure|vibration\"",
+            "refId": "A", 
+            "datasource": {"uid": "f6776a5a-cc61-4c7a-8e5a-ecc1b147bcc3", "type": "loki"}
+          }
+        ]
+      }
+    ]
+  },
+  "folderId": 0,
+  "overwrite": true
+}

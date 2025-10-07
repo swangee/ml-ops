@@ -1,0 +1,15 @@
+apiVersion: v2
+name: ai-quality-inference
+description: A Helm chart for AI Quality Inference Service with FastAPI
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - ai
+  - ml
+  - fastapi
+  - inference
+  - drift-detection
+maintainers:
+  - name: MLOps Team
+    email: mlops@example.com

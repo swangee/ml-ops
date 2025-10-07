@@ -1,0 +1,67 @@
+replicaCount: 2
+
+image:
+  repository: ai-quality-inference
+  pullPolicy: Never
+  tag: "mlflow-registry-v1"
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+  automount: true
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8000"
+  prometheus.io/path: "/metrics"
+
+app:
+  port: 8000
+  logLevel: "INFO"
+  driftThreshold: "0.05"
+  modelPath: "/app/model/iot_anomaly_model.pkl"
+  retrainingWebhookUrl: ""
+  additionalConfig: {}
+
+service:
+  type: NodePort
+  port: 8000
+  nodePort: 30800
+
+ingress:
+  enabled: false
+
+resources:
+  limits:
+    cpu: 500m
+    memory: 512Mi
+  requests:
+    cpu: 250m
+    memory: 256Mi
+
+healthcheck:
+  enabled: true
+  livenessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 30
+    periodSeconds: 10
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+monitoring:
+  enabled: true
+  interval: 30s
+  scrapeTimeout: 10s
+  labels: {}
+  metricRelabelings: []
+  relabelings: []
